@@ -61,5 +61,4 @@ This is a single-user personal app with no built-in authentication yet (see
 behind an authenticating reverse proxy.
 
 ## Known dependency advisories
-None: on Next 16 with `postcss` overridden to `>=8.5.10` (see
-`pnpm-workspace.yaml`), `pnpm audit` is clean.
+Run `pnpm audit` to check the locked dependency tree against current advisories.

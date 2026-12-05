@@ -1,6 +1,2 @@
 allowBuilds:
   sharp: true
-overrides:
-  "vitest>vite": "^8.2.4"
-  "@stylistic/eslint-plugin>eslint": "^10.16.0"
-  "eslint>cross-spawn": "^7.1.1"
