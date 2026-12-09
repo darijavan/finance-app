@@ -60,11 +60,13 @@ export async function snapshotConversion(
   }).then((response) => response.ok ? response.json() as Promise<{ date?: string; rate?: number; rates?: Record<string, number> }> : null)
     .catch(() => null);
   const rate = useV2 ? data?.rate : data?.rates?.[to];
+  const requireExactDate = useV2 && date === today;
   const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date && data.date <= date
+    && (!requireExactDate || data.date === date)
     ? { rate, rate_date: data.date, source: useV2 ? "frankfurter-v2" : "frankfurter" }
     : await fallbackSnapshot(from, to, date);
   // On the current MGA ledger day, a previous quote can still be superseded.
-  if (useV2 && date === today && quote.rate_date < date)
+  if (requireExactDate && quote.rate_date !== date)
     throw new Error(`Exchange rate for ${date} is not available yet`);
 
   db.prepare(

@@ -75,6 +75,7 @@ describe("snapshotConversion", () => {
     ));
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(Response.json({ date: "2026-12-09", rate: 0.00021703 }))
+      .mockResolvedValueOnce(Response.json({ date: "2026-12-09", mga: { usd: 0.00021703 } }))
       .mockResolvedValueOnce(Response.json({ date: "2026-12-10", rate: 0.000218 })));
 
     await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
@@ -82,6 +83,22 @@ describe("snapshotConversion", () => {
     expect(run).not.toHaveBeenCalled();
     await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
       .resolves.toMatchObject({ rate_date: "2026-12-10" });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("tries the dated fallback when Frankfurter only has yesterday’s MGA quote", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T22:30:00Z"));
+    const run = vi.fn();
+    mocks.db.prepare.mockImplementation((sql: string) => (
+      sql.startsWith("SELECT") ? { get: () => undefined } : { run }
+    ));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ date: "2026-12-09", rate: 0.00021703 }))
+      .mockResolvedValueOnce(Response.json({ date: "2026-12-10", mga: { usd: 0.000218 } })));
+
+    await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
+      .resolves.toMatchObject({ rate_date: "2026-12-10", source: "currency-api" });
     expect(run).toHaveBeenCalledOnce();
   });
 
