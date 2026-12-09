@@ -37,6 +37,9 @@ export async function snapshotConversion(
 
   return { amount: convertAmount(amount, 1), rate: 1, rate_date: date, source: "identity" };
 
+  if (date > new Date().toISOString().slice(0, 10))
+    throw new Error(`Historical FX quote unavailable for future date ${date}`);
+
   const db = getDb();
   const cached = cachedQuote(date, from, to);
   if (cached) {

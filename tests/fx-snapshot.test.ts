@@ -34,7 +34,22 @@ describe("snapshotConversion", () => {
     expect(run).toHaveBeenCalledWith("2026-07-21", "USD", "ILS", 3.0464, "2026-07-20", "frankfurter", expect.any(String));
   });
 
+  it("rejects future cross-currency entries before looking up a quote", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    mocks.db.prepare.mockReturnValue({ get: () => undefined, run: vi.fn() });
+    const fetchQuote = vi.fn(async () => Response.json({ date: "2026-12-09", rate: 0.00021703 }));
+    vi.stubGlobal("fetch", fetchQuote);
+
+    await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
+      .rejects.toThrow("Historical FX quote unavailable for future date 2026-12-10");
+    expect(mocks.db.prepare).not.toHaveBeenCalled();
+    expect(fetchQuote).not.toHaveBeenCalled();
+  });
+
   it("uses the dated Frankfurter v2 quote for an MGA transfer's USD debit", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
     const run = vi.fn();
     mocks.db.prepare.mockImplementation((sql: string) => (
       sql.startsWith("SELECT") ? { get: () => undefined } : { run }
