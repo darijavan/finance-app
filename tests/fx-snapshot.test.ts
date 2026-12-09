@@ -66,6 +66,25 @@ describe("snapshotConversion", () => {
     expect(run).toHaveBeenCalledWith("2026-12-09", "MGA", "USD", 0.00021703, "2026-12-09", "frankfurter-v2", expect.any(String));
   });
 
+  it("does not cache a prior-day quote while the requested ledger day is still in progress", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T22:30:00Z"));
+    const run = vi.fn();
+    mocks.db.prepare.mockImplementation((sql: string) => (
+      sql.startsWith("SELECT") ? { get: () => undefined } : { run }
+    ));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ date: "2026-12-09", rate: 0.00021703 }))
+      .mockResolvedValueOnce(Response.json({ date: "2026-12-10", rate: 0.000218 })));
+
+    await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
+      .resolves.toMatchObject({ rate_date: "2026-12-09" });
+    expect(run).not.toHaveBeenCalled();
+    await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-10"))
+      .resolves.toMatchObject({ rate_date: "2026-12-10" });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it("falls back to Currency API for dated MGA quotes", async () => {
     const run = vi.fn();
     mocks.db.prepare.mockImplementation((sql: string) => (

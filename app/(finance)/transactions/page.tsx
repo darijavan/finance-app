@@ -258,13 +258,15 @@ export default function TransactionsPage() {
       ...(editId != null && tPostedAccountAmount !== "" ? { posted_account_amount: Number(tPostedAccountAmount) } : {}),
     };
     let transactionId = editId;
-    if (editId != null) {
-      await sendJSON(`${API}/transactions/${editId}`, "PUT", payload);
-      notify("Updated");
-    } else {
-      transactionId = (await sendJSON<Transaction>(`${API}/transactions`, "POST", payload)).id;
-      notify("Saved");
+    try {
+      if (editId != null) await sendJSON(`${API}/transactions/${editId}`, "PUT", payload);
+      else transactionId = (await sendJSON<Transaction>(`${API}/transactions`, "POST", payload)).id;
+    } catch {
+      notify("Could not confirm the transaction. Refresh and check the transaction’s month before retrying.");
+
+      return;
     }
+    notify(editId != null ? "Updated" : "Saved");
     if (tReceipt && transactionId != null) await uploadReceipt(transactionId, tReceipt);
     cancelEdit();
     reload();

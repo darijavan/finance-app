@@ -59,6 +59,10 @@ it("notifies when saving a transfer fails and preserves the form for retry", asy
   fireEvent.change(from, { target: { value: "1" } });
   fireEvent.change(to, { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  const saving = screen.getByRole<HTMLButtonElement>("button", { name: "Saving…" });
+  expect(saving.disabled).toBe(true);
+  fireEvent.click(saving);
+  expect(mocks.sendJSON).toHaveBeenCalledOnce();
 
   await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
     "Could not confirm the transfer. Refresh and check the transfer’s month before retrying.",

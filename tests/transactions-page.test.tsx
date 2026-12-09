@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getJSON: vi.fn(),
+  sendJSON: vi.fn(),
   search: "q=rent",
   context: {
     month: "2026-08",
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.search) }));
 vi.mock("../app/(finance)/store", () => ({ useFinance: () => mocks.context }));
 vi.mock("@/lib/client", () => ({
-  API: "/api", getJSON: mocks.getJSON, sendJSON: vi.fn(), fmtCur: (amount: number) => String(amount),
+  API: "/api", getJSON: mocks.getJSON, sendJSON: mocks.sendJSON, fmtCur: (amount: number) => String(amount),
   catName: () => "Other", catColor: () => "#888", CURRENCIES: [],
 }));
 
@@ -29,6 +30,21 @@ afterEach(() => {
   vi.useRealTimers();
   mocks.context.reloadKey = 0;
   mocks.search = "q=rent";
+});
+
+it("notifies when a transaction save fails without clearing its amount", async () => {
+  mocks.getJSON.mockResolvedValue([]);
+  mocks.sendJSON.mockRejectedValueOnce(new Error("Historical FX quote unavailable"));
+  render(<TransactionsPage />);
+  const amount = screen.getAllByRole<HTMLInputElement>("spinbutton")[0];
+  fireEvent.change(amount, { target: { value: "100" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledWith(
+    "Could not confirm the transaction. Refresh and check the transaction’s month before retrying.",
+  ));
+  expect(amount.value).toBe("100");
+  expect(mocks.context.reload).not.toHaveBeenCalled();
 });
 
 it("re-fetches active all-month filters after the provider reloads", async () => {

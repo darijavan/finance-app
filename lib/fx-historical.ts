@@ -38,7 +38,8 @@ export async function snapshotConversion(
 
   return { amount: convertAmount(amount, 1), rate: 1, rate_date: date, source: "identity" };
 
-  if (date > ledgerToday())
+  const today = ledgerToday();
+  if (date > today)
     throw new Error(`Historical FX quote unavailable for future date ${date}`);
 
   const db = getDb();
@@ -62,6 +63,10 @@ export async function snapshotConversion(
   const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date && data.date <= date
     ? { rate, rate_date: data.date, source: useV2 ? "frankfurter-v2" : "frankfurter" }
     : await fallbackSnapshot(from, to, date);
+  // The provider may publish a same-day quote later; don't pin the earlier rate for other entries.
+  if (date === today && quote.rate_date < date)
+    return { amount: convertAmount(amount, quote.rate), ...quote };
+
   db.prepare(
     `INSERT INTO fx_daily_rates(requested_date,base_currency,quote_currency,rate,rate_date,source,retrieved_at)
      VALUES(?,?,?,?,?,?,?)
