@@ -1,9 +1,10 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const ids = (await req.json()).ids;
   if (!Array.isArray(ids) || !ids.every(Number.isInteger)) {
 
@@ -30,4 +31,4 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ ok: true });
-}
+});

@@ -41,7 +41,7 @@ describe("settings and FX routes", () => {
   it("shapes settings rows into a key-value response", async () => {
     mocks.db.prepare.mockReturnValue({ all: () => [{ key: "currency", value: "USD" }, { key: "currency_symbol", value: "$" }] });
 
-    const response = await settings.GET();
+    const response = await settings.GET(request("/api/settings"));
 
     expect(await response.json()).toEqual({ currency: "USD", currency_symbol: "$" });
   });
@@ -58,7 +58,7 @@ describe("settings and FX routes", () => {
     mocks.getConverter.mockResolvedValue({ base: "ILS", rates: { ILS: 1, USD: 0.27 } });
     mocks.refreshRates.mockResolvedValue({ ILS: 1, USD: 0.27 });
 
-    const getResponse = await fx.GET();
+    const getResponse = await fx.GET(request("/api/fx"));
     const postResponse = await fx.POST(request("/api/fx?force=1", {}));
 
     expect(await getResponse.json()).toEqual({ base: "ILS", rates: { ILS: 1, USD: 0.27 } });
@@ -73,7 +73,7 @@ describe("months and trends routes", () => {
     vi.setSystemTime(new Date("2026-08-16T12:00:00Z"));
     mocks.db.prepare.mockReturnValue({ all: () => [] });
 
-    const response = await months.GET();
+    const response = await months.GET(request("/api/months"));
 
     expect(await response.json()).toEqual(["2026-08"]);
   });
@@ -149,7 +149,7 @@ describe("statement import routes", () => {
   it("returns import summaries with account and classification counts", async () => {
     mocks.db.prepare.mockReturnValue({ all: () => [{ id: 3, source: "bank", account_name: "Checking", row_count: 4, new_count: 2, duplicate_count: 1, review_count: 1 }] });
 
-    const response = await statementImports.GET();
+    const response = await statementImports.GET(request("/api/statement-imports"));
 
     expect(await response.json()).toEqual([{ id: 3, source: "bank", account_name: "Checking", row_count: 4, new_count: 2, duplicate_count: 1, review_count: 1 }]);
   });

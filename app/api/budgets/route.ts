@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { moneyOrZero, isoMonth, optionalId } from "@/lib/validate";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 // GET /api/budgets?month=YYYY-MM
 // PUT /api/budgets        body: { month, category_id?, amount }
 // DELETE /api/budgets/[id]
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const requestedMonth = searchParams.get("month");
@@ -22,9 +23,9 @@ export async function GET(req: NextRequest) {
   ).all(month);
   
   return NextResponse.json(rows);
-}
+});
 
-export async function PUT(req: NextRequest) {
+export const PUT = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   const month = b.month == null ? new Date().toISOString().slice(0, 7) : isoMonth(b.month);
@@ -58,4 +59,4 @@ export async function PUT(req: NextRequest) {
   logActivity(db, "budget", "create", newId, `Set ${scope} budget for ${month} = ${amount}`);
   
   return NextResponse.json({ ok: true });
-}
+});

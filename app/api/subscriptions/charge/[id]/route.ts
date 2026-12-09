@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { money } from "@/lib/validate";
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // PUT /api/subscriptions/charge/:id  body: { posted_account_amount }
 // Correct only the actual debit, leaving the subscription price and charge date immutable.
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM transactions WHERE id=? AND subscription_id IS NOT NULL").get(id) as any;
@@ -38,4 +39,4 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     { before_account_amount: before.account_amount, posted_account_amount: postedAccountAmount, account_currency: account.currency, account_fx_source: "provider_statement" });
 
   return NextResponse.json(row);
-}
+});

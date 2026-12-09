@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
@@ -7,7 +8,7 @@ import { currency, isoDate, isoMonth, optionalId } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 // GET /api/transfers?limit=N
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const requestedMonth = searchParams.get("month");
@@ -60,10 +61,10 @@ export async function GET(req: NextRequest) {
   ).all(...args) as any[];
   
   return NextResponse.json(rows);
-}
+});
 
 // POST snapshots both sides in their respective account currencies using the dated quote.
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   const amount = Math.abs(Number(b.amount));
@@ -108,4 +109,4 @@ export async function POST(req: NextRequest) {
     
     return NextResponse.json({ error: String(e) }, { status: 422 });
   }
-}
+});

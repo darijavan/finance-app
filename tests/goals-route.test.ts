@@ -39,7 +39,7 @@ describe("/api/goals", () => {
       return { all: () => [{ from_account: 1, to_account: 2, amount: 20, from_amount: 20, to_amount: 20 }] };
     });
 
-    const response = await goals.GET();
+    const response = await goals.GET(new NextRequest("http://localhost/api/goals"));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual([{ id: 5, account_id: 1, name: "Emergency", target_amount: 1000, current: 100 }]);
