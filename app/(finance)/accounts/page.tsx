@@ -110,7 +110,7 @@ export default function AccountsPage() {
     try {
       await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
     } catch {
-      notify("Could not confirm the transfer. Check recent transfers before retrying.");
+      notify("Could not confirm the transfer. Refresh and check the transfer’s month before retrying.");
 
       return;
     }

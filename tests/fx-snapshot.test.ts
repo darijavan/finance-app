@@ -9,6 +9,7 @@ afterEach(() => {
   mocks.db.prepare.mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -47,9 +48,10 @@ describe("snapshotConversion", () => {
     expect(fetchQuote).not.toHaveBeenCalled();
   });
 
-  it("uses the dated Frankfurter v2 quote for an MGA transfer's USD debit", async () => {
+  it("uses the dated MGA quote after local midnight even if UTC is a day behind", async () => {
+    vi.stubEnv("TZ", "Asia/Jerusalem");
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-08T22:30:00Z"));
     const run = vi.fn();
     mocks.db.prepare.mockImplementation((sql: string) => (
       sql.startsWith("SELECT") ? { get: () => undefined } : { run }

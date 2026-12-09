@@ -6,6 +6,12 @@ const FALLBACK_DAILY_FX_ENDPOINT = "https://cdn.jsdelivr.net/npm/@fawazahmed0/cu
 const FETCH_TIMEOUT_MS = 10_000;
 const LOOKUP_BUDGET_MS = 5_000; // per dailyBaseConverter call
 
+function localToday(): string {
+  const now = new Date();
+
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 export type FxSnapshot = {
   amount: number;
   rate: number;
@@ -37,7 +43,7 @@ export async function snapshotConversion(
 
   return { amount: convertAmount(amount, 1), rate: 1, rate_date: date, source: "identity" };
 
-  if (date > new Date().toISOString().slice(0, 10))
+  if (date > localToday())
     throw new Error(`Historical FX quote unavailable for future date ${date}`);
 
   const db = getDb();
@@ -94,7 +100,7 @@ export async function dailyBaseConverter(
   fallback: (amount: number, code: Currency) => number,
   pairs: { currency: Currency | null; date: string }[],
 ): Promise<(amount: number, currency: Currency | null, date: string) => number> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const rates = new Map<string, number>(); // 0 = lookup failed or skipped
   const deadline = Date.now() + LOOKUP_BUDGET_MS;
   for (const { currency, date } of pairs) {

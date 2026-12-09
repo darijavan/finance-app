@@ -52,7 +52,7 @@ it("notifies when saving a transfer fails and preserves the form for retry", asy
   fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
 
   await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
-    "Could not confirm the transfer. Check recent transfers before retrying.",
+    "Could not confirm the transfer. Refresh and check the transfer’s month before retrying.",
   ));
   expect(mocks.context.reload).not.toHaveBeenCalled();
   expect([amount.value, from.value, to.value]).toEqual(["100", "1", "2"]);
