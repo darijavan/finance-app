@@ -28,6 +28,14 @@ describe("client helpers", () => {
     expect(catColor([], 4)).toBe("#888");
   });
 
+  it("opens the new ledger month before the browser and UTC roll over", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T22:30:00Z"));
+
+    expect(currentMonth()).toBe("2026-12");
+    expect(monthList().slice(0, 2)).toEqual(["2026-12", "2026-11"]);
+  });
+
   it("builds the current month and twelve descending options", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-16T12:00:00Z"));
