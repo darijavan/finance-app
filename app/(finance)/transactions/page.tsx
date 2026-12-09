@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFinance } from "../store";
-import { API, getJSON, sendJSON, fmtCur, catName, catColor, CURRENCIES } from "@/lib/client";
+import { API, financeFetch, getJSON, sendJSON, fmtCur, catName, catColor, CURRENCIES } from "@/lib/client";
 import { parseCSV, toCSV, normalizeDate, normalizeAmount, type DateFormat } from "@/lib/csv";
 import type { Currency } from "@/lib/currency";
 import type { Transaction, Transfer } from "@/lib/types";
@@ -229,7 +229,7 @@ export default function TransactionsPage() {
   const uploadReceipt = async (id: number, receipt: File) => {
     const body = new FormData();
     body.set("receipt", receipt);
-    const response = await fetch(`${API}/transactions/${id}/receipt`, { method: "POST", body });
+    const response = await financeFetch(`${API}/transactions/${id}/receipt`, { method: "POST", body });
     if (!response.ok) throw new Error(await response.text());
     const { name } = await response.json() as { name: string };
     setFiltered((current) => current ? withReceiptName(current, id, name) : null);
