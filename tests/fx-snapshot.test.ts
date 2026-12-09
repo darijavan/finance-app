@@ -34,6 +34,23 @@ describe("snapshotConversion", () => {
     expect(run).toHaveBeenCalledWith("2026-07-21", "USD", "ILS", 3.0464, "2026-07-20", "frankfurter", expect.any(String));
   });
 
+  it("uses the dated Frankfurter v2 quote for an MGA transfer's USD debit", async () => {
+    const run = vi.fn();
+    mocks.db.prepare.mockImplementation((sql: string) => (
+      sql.startsWith("SELECT") ? { get: () => undefined } : { run }
+    ));
+    const fetchQuote = vi.fn(async (url: string) => (
+      url === "https://api.frankfurter.dev/v2/rate/MGA/USD?date=2026-12-09"
+        ? Response.json({ date: "2026-12-09", base: "MGA", quote: "USD", rate: 0.00021703 })
+        : new Response(null, { status: 404 })
+    ));
+    vi.stubGlobal("fetch", fetchQuote);
+
+    await expect(snapshotConversion(448556.13, "MGA", "USD", "2026-12-09"))
+      .resolves.toEqual({ amount: 97.35, rate: 0.00021703, rate_date: "2026-12-09", source: "frankfurter-v2" });
+    expect(run).toHaveBeenCalledWith("2026-12-09", "MGA", "USD", 0.00021703, "2026-12-09", "frankfurter-v2", expect.any(String));
+  });
+
   it("falls back to Currency API for dated MGA quotes", async () => {
     const run = vi.fn();
     mocks.db.prepare.mockImplementation((sql: string) => (

@@ -1,7 +1,7 @@
 import type { Currency } from "./currency.ts";
 import { getDb } from "./db.ts";
 
-const DAILY_FX_ENDPOINT = "https://api.frankfurter.dev/v1";
+const DAILY_FX_ENDPOINT = "https://api.frankfurter.dev";
 const FALLBACK_DAILY_FX_ENDPOINT = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api";
 const FETCH_TIMEOUT_MS = 10_000;
 const LOOKUP_BUDGET_MS = 5_000; // per dailyBaseConverter call
@@ -44,15 +44,19 @@ export async function snapshotConversion(
     return { amount: convertAmount(amount, cached.rate), rate: cached.rate, rate_date: cached.rate_date, source: cached.source };
   }
 
+  const useV2 = from === "MGA" || to === "MGA";
+  const day = encodeURIComponent(date);
+  const base = encodeURIComponent(from);
+  const target = encodeURIComponent(to);
+  const path = useV2 ? `/v2/rate/${base}/${target}?date=${day}` : `/v1/${day}?base=${base}&symbols=${target}`;
   // A network error or timeout on the primary falls through to the fallback provider.
-  const data = await fetch(
-    `${DAILY_FX_ENDPOINT}/${encodeURIComponent(date)}?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`,
-    { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
-  ).then((response) => response.ok ? response.json() as Promise<{ date?: string; rates?: Record<string, number> }> : null)
+  const data = await fetch(`${DAILY_FX_ENDPOINT}${path}`, {
+    cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  }).then((response) => response.ok ? response.json() as Promise<{ date?: string; rate?: number; rates?: Record<string, number> }> : null)
     .catch(() => null);
-  const rate = data?.rates?.[to];
-  const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date
-    ? { rate, rate_date: data.date, source: "frankfurter" }
+  const rate = useV2 ? data?.rate : data?.rates?.[to];
+  const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date && data.date <= date
+    ? { rate, rate_date: data.date, source: useV2 ? "frankfurter-v2" : "frankfurter" }
     : await fallbackSnapshot(from, to, date);
   db.prepare(
     `INSERT INTO fx_daily_rates(requested_date,base_currency,quote_currency,rate,rate_date,source,retrieved_at)
