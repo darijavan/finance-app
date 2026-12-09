@@ -37,6 +37,32 @@ it("reloads shared goals after creating a savings goal", async () => {
   await vi.waitFor(() => expect(mocks.context.reload).toHaveBeenCalledOnce());
 });
 
+it("notifies when saving a transfer fails and preserves the form for retry", async () => {
+  mocks.context.accounts = [...mocks.context.accounts,
+    { id: 2, name: "Cash", type: "cash", currency: "ILS", balance: 50, base_balance: 50 },
+  ];
+  mocks.sendJSON.mockRejectedValueOnce(new Error('{"error":"Historical FX lookup failed"}'));
+  render(<AccountsPage />);
+  const panel = screen.getByRole("heading", { name: "Transfer between accounts" }).parentElement!;
+  const amount = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+  const [from, to] = panel.querySelectorAll("select");
+  fireEvent.change(amount, { target: { value: "100" } });
+  fireEvent.change(from, { target: { value: "1" } });
+  fireEvent.change(to, { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
+    "Could not confirm the transfer. Check recent transfers before retrying.",
+  ));
+  expect(mocks.context.reload).not.toHaveBeenCalled();
+  expect([amount.value, from.value, to.value]).toEqual(["100", "1", "2"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenLastCalledWith("Transfer recorded"));
+  expect(mocks.context.reload).toHaveBeenCalledOnce();
+  expect(amount.value).toBe("");
+});
+
 it("drops optimistic account order when refreshed accounts have the same count", async () => {
   mocks.context.accounts = [
     { id: 1, name: "Checking", type: "bank", currency: "ILS", balance: 100, base_balance: 100 },

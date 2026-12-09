@@ -107,7 +107,13 @@ export default function AccountsPage() {
       date: tDate, note: tNote, currency: tCur,
       ...(tEditId != null && tPostedFromAmount !== "" ? { posted_from_amount: Number(tPostedFromAmount) } : {}),
     };
-    await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    try {
+      await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    } catch {
+      notify("Could not confirm the transfer. Check recent transfers before retrying.");
+
+      return;
+    }
     notify(tEditId != null ? "Transfer updated" : "Transfer recorded");
     cancelTransferEdit();
     reload();
