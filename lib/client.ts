@@ -1,6 +1,7 @@
 import { CURRENCIES } from "./currency.ts";
 import type { Currency } from "./currency.ts";
 import type { Category, Settings } from "./types";
+import { ledgerToday } from "./ledger-date.ts";
 
 export { CURRENCIES };
 
@@ -43,10 +44,10 @@ export function fmtCur(n: number, code: Currency) {
 const MONTHS_BACK = 12;
 export function monthList(): string[] {
   const out: string[] = [];
-  const d = new Date();
+  const d = new Date(`${currentMonth()}-01T00:00:00Z`);
   for (let i = 0; i < MONTHS_BACK; i++) {
-    const dt = new Date(d.getFullYear(), d.getMonth() - i, 1);
-    out.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`);
+    out.push(d.toISOString().slice(0, 7));
+    d.setUTCMonth(d.getUTCMonth() - 1);
   }
   
   return out;
@@ -54,7 +55,7 @@ export function monthList(): string[] {
 
 export function currentMonth(): string {
   
-  return new Date().toISOString().slice(0, 7);
+  return ledgerToday().slice(0, 7);
 }
 
 export function catName(categories: Category[], id: number | null, direction: string) {

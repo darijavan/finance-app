@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
 import { snapshotConversion } from "@/lib/fx-historical";
+import { ledgerToday } from "@/lib/ledger-date";
 import { currency, isoDate, isoMonth, optionalId } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
   if (!from || !to) 
 
   return NextResponse.json({ error: "account not found" }, { status: 404 });
-  const date = isoDate(b.date) ?? new Date().toISOString().slice(0, 10);
+  const date = isoDate(b.date) ?? ledgerToday();
   const note = String(b.note ?? "");
   const cur = currency(b.currency);
   if (cur == null) 

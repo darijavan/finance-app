@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
 import { snapshotConversion } from "@/lib/fx-historical";
+import { ledgerToday } from "@/lib/ledger-date";
 import { booleanParam, money, currency, oneOf, isoDate, optionalId } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ error: "valid amount required" }, { status: 400 });
   const direction = oneOf(body.direction, ["expense", "income"] as const, "expense");
-  const date = isoDate(body.date) ?? new Date().toISOString().slice(0, 10);
+  const date = isoDate(body.date) ?? ledgerToday();
   const note = String(body.note ?? "");
   const category_id = optionalId(body.category_id);
   const account_id = optionalId(body.account_id);

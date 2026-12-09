@@ -1,7 +1,8 @@
 import type { Currency } from "./currency.ts";
 import { getDb } from "./db.ts";
+import { ledgerToday } from "./ledger-date.ts";
 
-const DAILY_FX_ENDPOINT = "https://api.frankfurter.dev/v1";
+const DAILY_FX_ENDPOINT = "https://api.frankfurter.dev";
 const FALLBACK_DAILY_FX_ENDPOINT = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api";
 const FETCH_TIMEOUT_MS = 10_000;
 const LOOKUP_BUDGET_MS = 5_000; // per dailyBaseConverter call
@@ -37,6 +38,10 @@ export async function snapshotConversion(
 
   return { amount: convertAmount(amount, 1), rate: 1, rate_date: date, source: "identity" };
 
+  const today = ledgerToday();
+  if (date > today)
+    throw new Error(`Historical FX quote unavailable for future date ${date}`);
+
   const db = getDb();
   const cached = cachedQuote(date, from, to);
   if (cached) {
@@ -44,16 +49,26 @@ export async function snapshotConversion(
     return { amount: convertAmount(amount, cached.rate), rate: cached.rate, rate_date: cached.rate_date, source: cached.source };
   }
 
+  const useV2 = from === "MGA" || to === "MGA";
+  const day = encodeURIComponent(date);
+  const base = encodeURIComponent(from);
+  const target = encodeURIComponent(to);
+  const path = useV2 ? `/v2/rate/${base}/${target}?date=${day}` : `/v1/${day}?base=${base}&symbols=${target}`;
   // A network error or timeout on the primary falls through to the fallback provider.
-  const data = await fetch(
-    `${DAILY_FX_ENDPOINT}/${encodeURIComponent(date)}?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`,
-    { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
-  ).then((response) => response.ok ? response.json() as Promise<{ date?: string; rates?: Record<string, number> }> : null)
+  const data = await fetch(`${DAILY_FX_ENDPOINT}${path}`, {
+    cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  }).then((response) => response.ok ? response.json() as Promise<{ date?: string; rate?: number; rates?: Record<string, number> }> : null)
     .catch(() => null);
-  const rate = data?.rates?.[to];
-  const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date
-    ? { rate, rate_date: data.date, source: "frankfurter" }
+  const rate = useV2 ? data?.rate : data?.rates?.[to];
+  const requireExactDate = useV2 && date === today;
+  const quote = Number.isFinite(rate) && rate && rate > 0 && data?.date && data.date <= date
+    && (!requireExactDate || data.date === date)
+    ? { rate, rate_date: data.date, source: useV2 ? "frankfurter-v2" : "frankfurter" }
     : await fallbackSnapshot(from, to, date);
+  // On the current MGA ledger day, a previous quote can still be superseded.
+  if (requireExactDate && quote.rate_date !== date)
+    throw new Error(`Exchange rate for ${date} is not available yet`);
+
   db.prepare(
     `INSERT INTO fx_daily_rates(requested_date,base_currency,quote_currency,rate,rate_date,source,retrieved_at)
      VALUES(?,?,?,?,?,?,?)
@@ -87,7 +102,7 @@ export async function dailyBaseConverter(
   fallback: (amount: number, code: Currency) => number,
   pairs: { currency: Currency | null; date: string }[],
 ): Promise<(amount: number, currency: Currency | null, date: string) => number> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ledgerToday();
   const rates = new Map<string, number>(); // 0 = lookup failed or skipped
   const deadline = Date.now() + LOOKUP_BUDGET_MS;
   for (const { currency, date } of pairs) {

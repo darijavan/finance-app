@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { snapshotConversion } from "@/lib/fx-historical";
 import { chargeDate } from "@/lib/subscription-due";
+import { ledgerToday } from "@/lib/ledger-date";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +12,7 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const now = new Date();
-  // Use the server's local calendar date (the finance service runs in Israel time), not UTC.
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const today = ledgerToday(now);
   const month = searchParams.get("month") || today.slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(month)) {
 

@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   let skipped = 0, invalid = 0;
   const now = new Date().toISOString();
   const candidates: Array<{ amount: number; date: string; direction: "expense" | "income"; note: string; snap: any }> = [];
-  for (const r of b.rows) {
+  for (const [index, r] of b.rows.entries()) {
     const amount = money(r.amount);
     const date = isoDate(r.date);
     if (amount == null || date == null) { invalid++; continue; }
@@ -57,8 +57,12 @@ export async function POST(req: NextRequest) {
     if (dupe.get(date, amount, direction, note, account_id)) { skipped++; continue; }
     let snap: any = { amount: null, currency: null, rate: null, rate_date: null, source: null };
     if (account_id != null && accountCurrency != null) {
-      const fx = await snapshotConversion(amount, cur, accountCurrency, date);
-      snap = { amount: fx.amount, currency: accountCurrency, rate: fx.rate, rate_date: fx.rate_date, source: fx.source };
+      try {
+        const fx = await snapshotConversion(amount, cur, accountCurrency, date);
+        snap = { amount: fx.amount, currency: accountCurrency, rate: fx.rate, rate_date: fx.rate_date, source: fx.source };
+      } catch {
+        return NextResponse.json({ error: `Import row ${index + 1}: exchange rate unavailable for ${cur}/${accountCurrency} on ${date}` }, { status: 422 });
+      }
     }
     candidates.push({ amount, date, direction, note, snap });
   }

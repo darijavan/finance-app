@@ -9,6 +9,7 @@ import type { Currency } from "@/lib/currency";
 import type { Transaction, Transfer } from "@/lib/types";
 import { useSort, useSorted, SortHeader } from "@/lib/sort";
 import { withQueryParam } from "@/lib/query";
+import { ledgerToday } from "@/lib/ledger-date";
 import { withReceiptName } from "@/lib/receipt-state";
 import { tagTextColor } from "@/lib/tag-color";
 import ReceiptViewer from "./receipt-viewer";
@@ -59,7 +60,7 @@ export default function TransactionsPage() {
   const [tDir, setTDir] = useState<"expense" | "income">("expense");
   const [tCat, setTCat] = useState<string>("");
   const [tCur, setTCur] = useState<Currency>(settings.currency || "ILS");
-  const [tDate, setTDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [tDate, setTDate] = useState(ledgerToday);
   const [tNote, setTNote] = useState("");
   const [tAccount, setTAccount] = useState<string>("");
   const [tReimbursable, setTReimbursable] = useState(false);
@@ -218,7 +219,7 @@ export default function TransactionsPage() {
     setEditId(null);
     setTAmount(""); setTNote(""); setTCat("");
     setTDir("expense");
-    setTDate(new Date().toISOString().slice(0, 10));
+    setTDate(ledgerToday());
     setTCur(settings.currency || "ILS");
     setTAccount("");
     setTReimbursable(false);
@@ -257,13 +258,15 @@ export default function TransactionsPage() {
       ...(editId != null && tPostedAccountAmount !== "" ? { posted_account_amount: Number(tPostedAccountAmount) } : {}),
     };
     let transactionId = editId;
-    if (editId != null) {
-      await sendJSON(`${API}/transactions/${editId}`, "PUT", payload);
-      notify("Updated");
-    } else {
-      transactionId = (await sendJSON<Transaction>(`${API}/transactions`, "POST", payload)).id;
-      notify("Saved");
+    try {
+      if (editId != null) await sendJSON(`${API}/transactions/${editId}`, "PUT", payload);
+      else transactionId = (await sendJSON<Transaction>(`${API}/transactions`, "POST", payload)).id;
+    } catch {
+      notify("Could not confirm the transaction. Refresh and check the transaction’s month before retrying.");
+
+      return;
     }
+    notify(editId != null ? "Updated" : "Saved");
     if (tReceipt && transactionId != null) await uploadReceipt(transactionId, tReceipt);
     cancelEdit();
     reload();

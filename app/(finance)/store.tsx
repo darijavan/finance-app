@@ -122,6 +122,7 @@ function Chrome({ children }: { children: ReactNode }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reloadKey, setReloadKey] = useState(0);
   const monthRequest = useRef(0);
 
@@ -135,9 +136,11 @@ function Chrome({ children }: { children: ReactNode }) {
   const sym = settings.currency_symbol || "₪";
 
   const notify = useCallback((m: string) => {
+    clearTimeout(toastTimer.current);
     setToast(m);
-    setTimeout(() => setToast(null), 2200);
+    toastTimer.current = setTimeout(() => setToast(null), 2200);
   }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   // Awaitable confirmation dialog. Resolves true when the user confirms.
   const confirm = useCallback((opts: ConfirmOpts): Promise<boolean> => {

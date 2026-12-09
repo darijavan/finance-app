@@ -92,8 +92,14 @@ export default function SubscriptionsPage() {
   };
 
   const chargeSubscriptions = async () => {
-    const r = await sendJSON<{ created: number }>(`${API}/subscriptions/charge?month=${month}`, "POST");
-    notify(`Charged ${r.created} subscription(s)`);
+    try {
+      const r = await sendJSON<{ created: number }>(`${API}/subscriptions/charge?month=${month}`, "POST");
+      notify(`Charged ${r.created} subscription(s)`);
+    } catch {
+      notify("Could not confirm subscription charges. Refresh and check before retrying.");
+
+      return;
+    }
     reload();
   };
 
