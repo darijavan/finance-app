@@ -23,6 +23,25 @@ afterEach(() => {
 });
 
 describe("GET /api/summary", () => {
+  it("defaults the summary and scheduled subscriptions to the new ledger month", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T22:30:00Z"));
+    const identity = (amount: number) => amount;
+    mocks.getConverter.mockResolvedValue({ base: "ILS", toBase: identity });
+    mocks.dailyBaseConverter.mockResolvedValue(identity);
+    mocks.observations.mockReturnValue([]);
+    mocks.db.prepare.mockImplementation((sql: string) => ({ all: () => (
+      sql.startsWith("SELECT id, name, amount, currency, direction")
+        ? [{ id: 1, name: "Due", amount: 5, currency: "ILS", direction: "expense", frequency: "monthly", day_of_month: 1, start_date: null }]
+        : []
+    ) }));
+
+    const response = await GET(new NextRequest("http://localhost/api/summary"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ month: "2026-12", due_subscriptions: [{ date: "2026-12-01", overdue: false }] });
+  });
+
   it("rejects an invalid supplied month before reading financial data", async () => {
     const response = await GET(new NextRequest("http://localhost/api/summary?month=2026-13"));
 

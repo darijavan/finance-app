@@ -6,6 +6,7 @@ import { scheduledDateInMonth } from "@/lib/subscription-due";
 import { observations } from "@/lib/insights";
 import { materializeRecurringBudgets } from "@/lib/budgets";
 import { isoMonth } from "@/lib/validate";
+import { ledgerToday } from "@/lib/ledger-date";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,8 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const requestedMonth = searchParams.get("month");
-  const month = requestedMonth == null ? new Date().toISOString().slice(0, 7) : isoMonth(requestedMonth);
+  const today = ledgerToday();
+  const month = requestedMonth == null ? today.slice(0, 7) : isoMonth(requestedMonth);
   if (!month) return NextResponse.json({ error: "valid month required" }, { status: 400 });
   materializeRecurringBudgets(db, month);
   const { base, toBase } = await getConverter();
@@ -145,7 +147,7 @@ export async function GET(req: NextRequest) {
 
   // Paid subscription transactions carry their source id, letting this show
   // only the current month's unpaid expense subscriptions.
-  const today = new Date().toISOString().slice(0, 10);
+
   const currentMonth = today.slice(0, 7);
   const charged = new Set((db.prepare(
     "SELECT DISTINCT subscription_id FROM transactions WHERE subscription_id IS NOT NULL AND substr(date,1,7)=?",
