@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
@@ -7,7 +8,7 @@ import { currency, isoDate } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 // PUT recalculates both native-account sides from the transfer's dated quote.
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM transfers WHERE id=?").get(id) as any;
@@ -71,10 +72,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     
     return NextResponse.json({ error: String(e) }, { status: 422 });
   }
-}
+});
 
 // DELETE /api/transfers/[id]
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const row = db.prepare("SELECT * FROM transfers WHERE id=?").get(id) as any;
@@ -87,4 +88,4 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     { table: "transfers", ...row });
   
   return NextResponse.json({ ok: true, log_id: logId });
-}
+});

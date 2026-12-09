@@ -29,7 +29,7 @@ describe("/api/categories", () => {
     const rows = [{ id: 2, name: "Food", direction: "expense", color: "#123456" }];
     mocks.db.prepare.mockReturnValue({ all: () => rows });
 
-    const response = await categories.GET();
+    const response = await categories.GET(new NextRequest("http://localhost/api/categories"));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(rows);

@@ -1,10 +1,11 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { isSubscriptionCharge } from "@/lib/subscription-charge";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const transaction = db.prepare("SELECT reimbursable, reimbursed_at, subscription_id FROM transactions WHERE id=?").get(id) as any;
@@ -25,4 +26,4 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   logActivity(db, "transaction", "update", id, `Marked transaction #${id} reimbursed`);
 
   return NextResponse.json({ ok: true, reimbursed_at: reimbursedAt });
-}
+});

@@ -35,7 +35,7 @@ describe("subscriptions routes", () => {
       return { all: () => [{ id: 91, subscription_id: 1, amount: 10, currency: "USD", account_amount: 43328.36, account_currency: "MGA", date: "2026-08-28" }] };
     });
 
-    const response = await collection.GET();
+    const response = await collection.GET(new NextRequest("http://localhost/api/subscriptions"));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([

@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
@@ -19,7 +20,7 @@ async function accountSnapshot(db: any, amount: number, currency: Currency, date
 
 // GET /api/transactions?month=YYYY-MM&direction=expense|income&category_id=N&account_id=N
 // POST records both the entered amount and its immutable value in the credited/debited account currency.
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const wheres: string[] = [];
@@ -59,9 +60,9 @@ export async function GET(req: NextRequest) {
   }));
   
   return NextResponse.json(rows);
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const body = await req.json();
   const amount = money(body.amount);
@@ -103,4 +104,4 @@ export async function POST(req: NextRequest) {
     
     return NextResponse.json({ error: String(e) }, { status: 422 });
   }
-}
+});

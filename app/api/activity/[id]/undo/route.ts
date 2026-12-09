@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, undoActivity } from "@/lib/db";
 
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 // POST /api/activity/[id]/undo
 // Reverses a logged delete by re-inserting its snapshot. Only deletions carry
 // a restore payload, so non-delete or already-undone entries return 409.
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const logId = Number((await params).id);
   const newId = undoActivity(db, logId);
@@ -16,4 +17,4 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
   
   return NextResponse.json({ ok: true, restored_id: newId });
-}
+});

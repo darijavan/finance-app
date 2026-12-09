@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { oneOf } from "@/lib/validate";
@@ -5,7 +6,7 @@ import { oneOf } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 // PUT|DELETE /api/categories/[id]
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM categories WHERE id=?").get(id) as any;
@@ -24,9 +25,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     `Updated category #${id} to "${body.name}" (${body.direction})${before ? ` — was "${before.name}"` : ""}`);
   
   return NextResponse.json(row);
-}
+});
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const row = db.prepare("SELECT * FROM categories WHERE id=?").get(id) as any;
@@ -39,4 +40,4 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     { table: "categories", ...row });
   
   return NextResponse.json({ ok: true, log_id: logId });
-}
+});

@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { classifyRows, type StatementRow } from "@/lib/statement-import";
@@ -27,7 +28,7 @@ function validRows(value: unknown): StatementRow[] | null {
   return rows;
 }
 
-export async function GET() {
+export const GET = authenticated(async (_request: NextRequest) => {
   const db = getDb();
   const imports = db.prepare(`SELECT i.*, a.name AS account_name,
     COUNT(r.id) AS row_count,
@@ -40,9 +41,9 @@ export async function GET() {
     GROUP BY i.id ORDER BY i.id DESC`).all();
   
   return NextResponse.json(imports);
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const body = await req.json();
   const accountId = Number(body.account_id);
   const cur = currency(body.currency);
@@ -84,4 +85,4 @@ export async function POST(req: NextRequest) {
     
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }
-}
+});

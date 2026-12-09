@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import type { Currency } from "@/lib/currency";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
@@ -23,7 +24,7 @@ async function balancesByAccount(db: any, accounts: { id: number; currency: Curr
   });
 }
 
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const requestedMonth = new URL(req.url).searchParams.get("month");
   const month = isoMonth(requestedMonth);
@@ -35,9 +36,9 @@ export async function GET(req: NextRequest) {
   const accounts = db.prepare("SELECT * FROM accounts ORDER BY active DESC, sort_order, id").all() as any[];
   
   return NextResponse.json(await balancesByAccount(db, accounts, toBase, month ? `${month}-31` : undefined));
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   const name = (b.name ?? "").trim();
@@ -53,4 +54,4 @@ export async function POST(req: NextRequest) {
   logActivity(db, "account", "create", Number(info.lastInsertRowid), `Added account "${name}" (${type})`);
   
   return NextResponse.json({ ok: true, id: info.lastInsertRowid }, { status: 201 });
-}
+});
