@@ -9,7 +9,6 @@ afterEach(() => {
   mocks.db.prepare.mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -49,7 +48,6 @@ describe("snapshotConversion", () => {
   });
 
   it("uses the dated MGA quote after local midnight even if UTC is a day behind", async () => {
-    vi.stubEnv("TZ", "Asia/Jerusalem");
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-08T22:30:00Z"));
     const run = vi.fn();

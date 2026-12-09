@@ -24,6 +24,7 @@ afterEach(() => {
   cleanup();
   mocks.context.accounts = [{ id: 1, name: "Savings", type: "bank", currency: "ILS", balance: 250, base_balance: 250 }];
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 it("reloads shared goals after creating a savings goal", async () => {
@@ -35,6 +36,14 @@ it("reloads shared goals after creating a savings goal", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add goal" }));
 
   await vi.waitFor(() => expect(mocks.context.reload).toHaveBeenCalledOnce());
+});
+
+it("defaults to the ledger day when UTC is still on yesterday", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-08T22:30:00Z"));
+  render(<AccountsPage />);
+  const panel = screen.getByRole("heading", { name: "Transfer between accounts" }).parentElement!;
+  expect(panel.querySelector<HTMLInputElement>('input[type="date"]')?.value).toBe("2026-12-09");
 });
 
 it("notifies when saving a transfer fails and preserves the form for retry", async () => {

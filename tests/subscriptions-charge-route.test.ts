@@ -27,7 +27,7 @@ describe("POST /api/subscriptions/charge", () => {
 
   it("charges only a newly inserted due subscription and logs its name", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-08-16T12:00:00"));
+    vi.setSystemTime(new Date("2026-08-09T21:30:00Z"));
     const insert = vi.fn(() => ({ changes: 1 }));
     mocks.db.prepare.mockImplementation((sql: string) => {
       if (sql === "SELECT * FROM subscriptions WHERE active=1") {

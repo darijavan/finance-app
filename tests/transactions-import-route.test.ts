@@ -64,6 +64,25 @@ describe("POST /api/transactions/import", () => {
     expect(mocks.logActivity).toHaveBeenCalledWith(mocks.db, "transaction", "create", null, "Imported 1 transaction(s) from CSV");
   });
 
+  it("reports the row without writing if a dated quote is unavailable", async () => {
+    const insert = vi.fn();
+    mocks.db.prepare.mockImplementation((sql: string) => ({
+      get: () => sql.includes("FROM accounts") ? { currency: "USD" } : undefined,
+      run: insert,
+    }));
+    mocks.snapshotConversion.mockResolvedValueOnce({ amount: 3.2, rate: 0.32, rate_date: "2026-08-10", source: "frankfurter" });
+    mocks.snapshotConversion.mockRejectedValueOnce(new Error("Historical FX quote unavailable"));
+
+    const response = await POST(request({ currency: "ILS", account_id: 7, rows: [
+      { date: "2026-08-10", amount: 10 }, { date: "2099-01-01", amount: 20 },
+    ] }));
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ error: "Import row 2: exchange rate unavailable for ILS/USD on 2099-01-01" });
+    expect(insert).not.toHaveBeenCalled();
+    expect(mocks.db.exec).not.toHaveBeenCalled();
+  });
+
   it("rolls back every row when an import write fails", async () => {
     const insert = vi.fn(() => { throw new Error("disk full"); });
     mocks.db.prepare.mockImplementation((sql: string) => {

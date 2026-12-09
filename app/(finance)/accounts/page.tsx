@@ -3,6 +3,7 @@
 import { useState, type DragEvent } from "react";
 import { useFinance } from "../store";
 import { API, sendJSON, fmt, fmtCur, CURRENCIES } from "@/lib/client";
+import { ledgerToday } from "@/lib/ledger-date";
 import type { Transfer, AccountType } from "@/lib/types";
 
 const TYPES: { v: AccountType; label: string }[] = [
@@ -27,7 +28,7 @@ export default function AccountsPage() {
   const [tAmount, setTAmount] = useState("");
   const [tFrom, setTFrom] = useState<string>("");
   const [tTo, setTTo] = useState<string>("");
-  const [tDate, setTDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [tDate, setTDate] = useState(ledgerToday);
   const [tNote, setTNote] = useState("");
   const [tCur, setTCur] = useState<string>(settings.currency || "ILS");
   const [tPostedFromAmount, setTPostedFromAmount] = useState("");
@@ -129,7 +130,7 @@ export default function AccountsPage() {
   const cancelTransferEdit = () => {
     setTEditId(null);
     setTAmount(""); setTNote(""); setTFrom(""); setTTo("");
-    setTDate(new Date().toISOString().slice(0, 10)); setTCur(settings.currency || "ILS");
+    setTDate(ledgerToday()); setTCur(settings.currency || "ILS");
     setTPostedFromAmount("");
   };
 
