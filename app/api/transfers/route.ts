@@ -90,6 +90,9 @@ export async function POST(req: NextRequest) {
   const postedFromAmount = b.posted_from_amount;
   const postedRate = typeof postedFromAmount === "number" ? postedFromAmount / amount : NaN;
   if (postedFromAmount !== undefined) {
+    if (typeof b.amount !== "number" || b.amount <= 0) {
+      return NextResponse.json({ error: "valid numeric destination amount required" }, { status: 400 });
+    }
     if (!Number.isFinite(postedRate) || postedRate <= 0) {
 
       return NextResponse.json({ error: "valid posted origin debit required" }, { status: 400 });

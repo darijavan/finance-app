@@ -117,6 +117,12 @@ describe("POST /api/transfers", () => {
     expect(mocks.logActivity).not.toHaveBeenCalled();
   });
 
+  it("rejects a boolean credit with a posted debit", async () => {
+    const insert = bankAndWallet();
+    expect((await POST(request({ ...receipt, amount: true, posted_from_amount: 23.57 }))).status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
   it.each([["USD", "USD"], ["MGA", "MGA"]])("rejects an override for an ineligible %s origin and %s entered currency", async (origin, currency) => {
     const insert = bankAndWallet(origin);
     expect((await POST(request({ ...receipt, currency, posted_from_amount: 23.57 }))).status).toBe(400);
