@@ -39,13 +39,13 @@ it("gives a new transfer error its full time even if another toast was visible",
   function Actions() {
     const { notify } = useFinance();
 
-    return <><button onClick={() => notify("Enter a valid amount")}>Validate</button><button onClick={() => notify("Could not confirm the transfer")}>Fail</button></>;
+    return <><button onClick={() => notify("Enter a valid amount")}>Validate</button><button onClick={() => notify("Could not confirm the transfer", 6000)}>Fail</button></>;
   }
   await act(async () => { render(<FinanceProvider><Actions /></FinanceProvider>); });
   fireEvent.click(screen.getByRole("button", { name: "Validate" }));
   act(() => { vi.advanceTimersByTime(2150); });
   fireEvent.click(screen.getByRole("button", { name: "Fail" }));
-  act(() => { vi.advanceTimersByTime(2199); });
+  act(() => { vi.advanceTimersByTime(5999); });
   expect(screen.getByRole("status").textContent).toBe("Could not confirm the transfer");
   act(() => { vi.advanceTimersByTime(1); });
   expect(screen.queryByRole("status")).toBeNull();

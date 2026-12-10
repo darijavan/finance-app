@@ -113,7 +113,7 @@ export default function AccountsPage() {
     try {
       await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
     } catch {
-      notify("Could not confirm the transfer. Refresh and check the transfer’s month before retrying.");
+      notify("Could not confirm the transfer. Refresh and check the transfer’s month before retrying.", 6000);
 
       return;
     } finally {
@@ -147,10 +147,14 @@ export default function AccountsPage() {
     if (!ok) 
 
     return;
-    const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
-    notify("Deleted");
-    reload();
-    if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    try {
+      const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
+      notify("Deleted");
+      reload();
+      if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    } catch {
+      notify("Could not confirm deletion. Refresh and check recent transfers.", 6000);
+    }
   };
 
   const accName = (id?: number | null) => accounts.find((a) => a.id === id)?.name || "?";

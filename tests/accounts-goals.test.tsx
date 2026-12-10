@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   context: {
     settings: { currency: "ILS", currency_symbol: "₪" },
     accounts: [{ id: 1, name: "Savings", type: "bank", currency: "ILS", balance: 250, base_balance: 250 }],
-    transfers: [], goals: [], reload: vi.fn(), notify: vi.fn(), confirm: vi.fn(), undo: vi.fn(),
+    transfers: [] as { id: number; date: string; amount: number; currency: string; from_account: number; to_account: number }[],
+    goals: [], reload: vi.fn(), notify: vi.fn(), confirm: vi.fn(), undo: vi.fn(),
   },
 }));
 
@@ -22,6 +23,7 @@ const { default: AccountsPage } = await import("../app/(finance)/accounts/page")
 
 afterEach(() => {
   cleanup();
+  mocks.context.transfers = [];
   mocks.context.accounts = [{ id: 1, name: "Savings", type: "bank", currency: "ILS", balance: 250, base_balance: 250 }];
   vi.clearAllMocks();
 });
@@ -57,6 +59,7 @@ it("notifies when saving a transfer fails and preserves the form for retry", asy
 
   await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
     "Could not confirm the transfer. Refresh and check the transfer’s month before retrying.",
+    6000,
   ));
   expect(mocks.context.reload).not.toHaveBeenCalled();
   expect([amount.value, from.value, to.value]).toEqual(["100", "1", "2"]);
@@ -65,6 +68,19 @@ it("notifies when saving a transfer fails and preserves the form for retry", asy
   await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenLastCalledWith("Transfer recorded"));
   expect(mocks.context.reload).toHaveBeenCalledOnce();
   expect(amount.value).toBe("");
+});
+
+it("shows an error without offering Undo when deletion cannot be confirmed", async () => {
+  mocks.context.transfers = [{ id: 4, date: "2026-12-09", amount: 100, currency: "ILS", from_account: 1, to_account: 2 }];
+  mocks.context.confirm.mockResolvedValueOnce(true);
+  mocks.sendJSON.mockRejectedValueOnce(new Error("connection lost"));
+  render(<AccountsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Delete transfer of 2026-12-09" }));
+
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
+    "Could not confirm deletion. Refresh and check recent transfers.", 6000,
+  ));
+  expect(mocks.context.undo).not.toHaveBeenCalled();
 });
 
 it("drops optimistic account order when refreshed accounts have the same count", async () => {

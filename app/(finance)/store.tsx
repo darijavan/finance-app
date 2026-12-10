@@ -48,7 +48,7 @@ interface FinanceCtx {
   reloadKey: number;
   reload: () => void;
   reloadCategories: () => void;
-  notify: (m: string) => void;
+  notify: (m: string, duration?: number) => void;
   toast: string | null;
   confirm: (opts: ConfirmOpts) => Promise<boolean>;
   undo: (state: UndoState) => void;
@@ -135,10 +135,10 @@ function Chrome({ children }: { children: ReactNode }) {
 
   const sym = settings.currency_symbol || "₪";
 
-  const notify = useCallback((m: string) => {
+  const notify = useCallback((m: string, duration = 2200) => {
     clearTimeout(toastTimer.current);
     setToast(m);
-    toastTimer.current = setTimeout(() => setToast(null), 2200);
+    toastTimer.current = setTimeout(() => setToast(null), duration);
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
