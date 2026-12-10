@@ -16,8 +16,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json({ error: "transfer not found" }, { status: 404 });
 
   const body = await req.json();
-  const postedFromAmount = "posted_from_amount" in body ? Math.abs(Number(body.posted_from_amount)) : undefined;
-  if ("posted_from_amount" in body && (postedFromAmount == null || !Number.isFinite(postedFromAmount) || postedFromAmount <= 0)) {
+  const postedFromAmount = body.posted_from_amount;
+  if (postedFromAmount !== undefined && (typeof postedFromAmount !== "number" || !Number.isFinite(postedFromAmount) || postedFromAmount <= 0)) {
 
     return NextResponse.json({ error: "valid posted origin debit required" }, { status: 400 });
   }
@@ -37,34 +37,46 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json({ error: "account not found" }, { status: 404 });
 
   try {
+    const statementBacked = String(before.fx_source ?? "").startsWith("provider_statement|");
+    const note = String(body.note ?? "");
+    if (statementBacked || postedFromAmount !== undefined) {
+      if (amount !== before.amount || cur !== before.currency || date !== before.date
+        || from_account !== before.from_account || to_account !== before.to_account
+        || from.currency !== before.from_currency || to.currency !== before.to_currency) {
+        return NextResponse.json({ error: "Keep the original amount, date and accounts when editing a posted debit" }, { status: 400 });
+      }
+      const fromRate = postedFromAmount === undefined ? before.from_fx_rate : postedFromAmount / amount;
+      if (!Number.isFinite(fromRate) || fromRate <= 0) {
+        return NextResponse.json({ error: "valid posted origin debit rate required" }, { status: 400 });
+      }
+      const toDate = String(before.fx_rate_date ?? "").split("|").at(-1) || date;
+      const toSource = String(before.fx_source ?? "").split("|").at(-1) || "identity";
+      const fromSource = statementBacked ? before.fx_source : `provider_statement|${toSource}`;
+      db.prepare("UPDATE transfers SET note=?, from_amount=?, from_fx_rate=?, fx_rate_date=?, fx_source=? WHERE id=?")
+        .run(note, postedFromAmount ?? before.from_amount, fromRate,
+          postedFromAmount === undefined ? before.fx_rate_date : `${date}|${toDate}`, fromSource, id);
+      const row = db.prepare("SELECT * FROM transfers WHERE id=?").get(id);
+      logActivity(db, "transfer", "update", id, postedFromAmount === undefined
+        ? `Updated transfer #${id}`
+        : `Corrected transfer #${id} origin debit from ${before.from_amount} ${from.currency} to ${postedFromAmount} ${from.currency}`,
+      postedFromAmount === undefined ? undefined : { before_from_amount: before.from_amount, posted_from_amount: postedFromAmount, from_currency: from.currency, from_fx_source: fromSource });
+
+      return NextResponse.json(row);
+    }
     const [fromFx, toFx] = await Promise.all([
       snapshotConversion(amount, cur, from.currency, date),
       snapshotConversion(amount, cur, to.currency, date),
     ]);
-    const hasPostedFromAmount = postedFromAmount != null;
-    const fromSource = !hasPostedFromAmount ? fromFx.source : `provider_statement|${fromFx.source}`;
-    const fromAmount = hasPostedFromAmount ? postedFromAmount : fromFx.amount;
-    const fromRate = !hasPostedFromAmount ? fromFx.rate : postedFromAmount / amount;
-    const previousDate = String(before.fx_rate_date ?? "").split("|")[1] || toFx.rate_date;
-    const previousSource = String(before.fx_source ?? "").split("|")[1] || toFx.source;
-    // Provider statements correct only the origin debit; retain the destination's immutable credit.
-    const toAmount = !hasPostedFromAmount ? toFx.amount : before.to_amount;
-    const toCurrency = !hasPostedFromAmount ? to.currency : before.to_currency;
-    const toRate = !hasPostedFromAmount ? toFx.rate : before.to_fx_rate;
-    const toDate = !hasPostedFromAmount ? toFx.rate_date : previousDate;
-    const toSource = !hasPostedFromAmount ? toFx.source : previousSource;
+
     db.prepare(`UPDATE transfers SET amount=?, currency=?, from_account=?, to_account=?, date=?, note=?,
       from_amount=?, from_currency=?, to_amount=?, to_currency=?, from_fx_rate=?, to_fx_rate=?, fx_rate_date=?, fx_source=?
       WHERE id=?`).run(
-      amount, cur, from_account, to_account, date, String(body.note ?? ""),
-      fromAmount, from.currency, toAmount, toCurrency, fromRate, toRate,
-      `${fromFx.rate_date}|${toDate}`, `${fromSource}|${toSource}`, id,
+      amount, cur, from_account, to_account, date, note,
+      fromFx.amount, from.currency, toFx.amount, to.currency, fromFx.rate, toFx.rate,
+      `${fromFx.rate_date}|${toFx.rate_date}`, `${fromFx.source}|${toFx.source}`, id,
     );
     const row = db.prepare("SELECT * FROM transfers WHERE id=?").get(id);
-    logActivity(db, "transfer", "update", id, postedFromAmount === undefined
-      ? `Updated transfer #${id}`
-      : `Corrected transfer #${id} origin debit from ${before.from_amount ?? "—"} ${before.from_currency ?? ""} to ${postedFromAmount} ${from.currency}`,
-      postedFromAmount === undefined ? undefined : { before_from_amount: before.from_amount, posted_from_amount: postedFromAmount, from_currency: from.currency, from_fx_source: fromSource });
+    logActivity(db, "transfer", "update", id, `Updated transfer #${id}`);
     
     return NextResponse.json(row);
   } catch (e) {

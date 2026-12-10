@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -16,10 +16,43 @@ vi.mock("../app/(finance)/store", () => ({ useFinance: () => mocks.context }));
 vi.mock("@/lib/client", () => ({
   API: "/api", sendJSON: mocks.sendJSON, fmt: (amount: number) => String(amount),
   fmtCur: (amount: number, currency: string) => `${currency} ${amount}`,
-  CURRENCIES: [{ code: "ILS", symbol: "₪" }],
+  CURRENCIES: [{ code: "ILS", symbol: "₪" }, { code: "USD", symbol: "$" }, { code: "MGA", symbol: "Ar" }],
 }));
 
 const { default: AccountsPage } = await import("../app/(finance)/accounts/page");
+
+it.each([true, false])("submits a destination-currency transfer with posted debit set: %s", async (useDebit) => {
+  mocks.context.accounts = [
+    { id: 1, name: "Checking", type: "bank", currency: "USD", balance: 100, base_balance: 100 },
+    { id: 2, name: "Wallet", type: "cash", currency: "MGA", balance: 50, base_balance: 50 },
+    { id: 3, name: "Other wallet", type: "cash", currency: "MGA", balance: 50, base_balance: 50 },
+  ];
+  render(<AccountsPage />);
+  const panel = screen.getByRole("heading", { name: "Transfer between accounts" }).parentElement!;
+  const [from, to, currency] = panel.querySelectorAll("select");
+  const change = (element: Element, value: string) => fireEvent.change(element, { target: { value } });
+  const label = /actual posted origin debit.*USD/i;
+  change(panel.querySelector('input[placeholder="0.00"]')!, "100000");
+  change(from, "3");
+  change(to, "2");
+  change(currency, "MGA");
+  expect(screen.queryByLabelText(/actual posted origin debit/i)).toBeNull();
+  change(from, "1");
+  change(screen.getByLabelText(label), "23.57");
+  if (!useDebit) {
+    change(currency, "USD");
+    expect(screen.queryByLabelText(/actual posted origin debit/i)).toBeNull();
+    change(currency, "MGA");
+    expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe("");
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+
+  await waitFor(() => expect(mocks.context.reload).toHaveBeenCalledOnce());
+  expect(mocks.sendJSON).toHaveBeenCalledWith("/api/transfers", "POST", {
+    amount: 100000, from_account: 1, to_account: 2, currency: "MGA", date: expect.any(String), note: "",
+    ...(useDebit ? { posted_from_amount: 23.57 } : {}),
+  });
+});
 
 afterEach(() => {
   cleanup();
