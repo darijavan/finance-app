@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows);
 }
 
-// POST snapshots both sides in their respective account currencies using the dated quote.
+// POST snapshots both sides in their respective account currencies.
 export async function POST(req: NextRequest) {
   const db = getDb();
   const b = await req.json();
@@ -87,8 +87,23 @@ export async function POST(req: NextRequest) {
   if (cur == null) 
 
   return NextResponse.json({ error: "invalid currency code" }, { status: 400 });
+  const postedFromAmount = b.posted_from_amount;
+  const postedRate = typeof postedFromAmount === "number" ? postedFromAmount / amount : NaN;
+  if (postedFromAmount !== undefined) {
+    if (!Number.isFinite(postedRate) || postedRate <= 0) {
+
+      return NextResponse.json({ error: "valid posted origin debit required" }, { status: 400 });
+    }
+    if (cur !== to.currency || cur === from.currency) {
+
+      return NextResponse.json({ error: "posted origin debit requires entering the amount in a different destination currency" }, { status: 400 });
+    }
+  }
   try {
-    const [fromFx, toFx] = await Promise.all([
+    const [fromFx, toFx] = postedFromAmount !== undefined ? [
+      { amount: postedFromAmount, rate: postedRate, rate_date: date, source: "provider_statement" },
+      { amount, rate: 1, rate_date: date, source: "identity" },
+    ] : await Promise.all([
       snapshotConversion(amount, cur, from.currency, date),
       snapshotConversion(amount, cur, to.currency, date),
     ]);

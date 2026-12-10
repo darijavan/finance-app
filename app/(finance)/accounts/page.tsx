@@ -35,6 +35,8 @@ export default function AccountsPage() {
 
   const total = accounts.reduce((acc, a) => acc + (a.base_balance || 0), 0);
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
+  const originCurrency = accountsById.get(Number(tFrom))?.currency;
+  const canEnterPostedDebit = originCurrency != null && originCurrency !== tCur && accountsById.get(Number(tTo))?.currency === tCur;
   if (accountOrder.accounts !== accounts) {
     setAccountOrder({ accounts, ids: accounts.map((account) => account.id) });
   }
@@ -102,10 +104,15 @@ export default function AccountsPage() {
     if (!tFrom || !tTo || tFrom === tTo) 
 
     return notify("Pick two different accounts");
+    const postedDebit = (tEditId != null || canEnterPostedDebit) && tPostedFromAmount !== "" ? Number(tPostedFromAmount) : undefined;
+    if (tEditId == null && postedDebit !== undefined && (!Number.isFinite(postedDebit) || postedDebit <= 0)) {
+
+      return notify("Enter a positive posted origin debit or leave it blank");
+    }
     const payload = {
       amount, from_account: Number(tFrom), to_account: Number(tTo),
       date: tDate, note: tNote, currency: tCur,
-      ...(tEditId != null && tPostedFromAmount !== "" ? { posted_from_amount: Number(tPostedFromAmount) } : {}),
+      ...(postedDebit !== undefined ? { posted_from_amount: postedDebit } : {}),
     };
     await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
     notify(tEditId != null ? "Transfer updated" : "Transfer recorded");
@@ -257,14 +264,14 @@ export default function AccountsPage() {
         </div>
         <div className="field">
           <label>From</label>
-          <select value={tFrom} onChange={(e) => setTFrom(e.target.value)}>
+          <select value={tFrom} onChange={(e) => { setTFrom(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }}>
             <option value="">— from —</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
         <div className="field">
           <label>To</label>
-          <select value={tTo} onChange={(e) => setTTo(e.target.value)}>
+          <select value={tTo} onChange={(e) => { setTTo(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }}>
             <option value="">— to —</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
@@ -279,10 +286,16 @@ export default function AccountsPage() {
         </div>
         <div className="field">
           <label>Currency</label>
-          <select className="currency-select" value={tCur} onChange={(e) => setTCur(e.target.value)} style={{ width: 90 }}>
+          <select className="currency-select" value={tCur} onChange={(e) => { setTCur(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }} style={{ width: 90 }}>
             {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>)}
           </select>
         </div>
+        {tEditId == null && canEnterPostedDebit && (
+          <div className="field">
+            <label htmlFor="transfer-posted-debit">Actual posted origin debit ({originCurrency}, optional)</label>
+            <input id="transfer-posted-debit" type="number" step="any" placeholder="Leave blank to use dated FX" value={tPostedFromAmount} onChange={(e) => setTPostedFromAmount(e.target.value)} />
+          </div>
+        )}
         {tEditId != null && tFrom && (
           <div className="field">
             <label>Corrected posted origin debit</label>
