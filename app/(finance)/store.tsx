@@ -48,7 +48,7 @@ interface FinanceCtx {
   reloadKey: number;
   reload: () => void;
   reloadCategories: () => void;
-  notify: (m: string) => void;
+  notify: (m: string, duration?: number) => void;
   toast: string | null;
   confirm: (opts: ConfirmOpts) => Promise<boolean>;
   undo: (state: UndoState) => void;
@@ -122,6 +122,7 @@ function Chrome({ children }: { children: ReactNode }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [reloadKey, setReloadKey] = useState(0);
   const monthRequest = useRef(0);
 
@@ -134,10 +135,12 @@ function Chrome({ children }: { children: ReactNode }) {
 
   const sym = settings.currency_symbol || "₪";
 
-  const notify = useCallback((m: string) => {
+  const notify = useCallback((m: string, duration = 2200) => {
+    clearTimeout(toastTimer.current);
     setToast(m);
-    setTimeout(() => setToast(null), 2200);
+    toastTimer.current = setTimeout(() => setToast(null), duration);
   }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   // Awaitable confirmation dialog. Resolves true when the user confirms.
   const confirm = useCallback((opts: ConfirmOpts): Promise<boolean> => {
@@ -294,8 +297,6 @@ function Chrome({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {toast && <div className="toast" role="status">{toast}</div>}
-
       <dialog
         ref={dialogRef}
         className="modal"
@@ -321,13 +322,16 @@ function Chrome({ children }: { children: ReactNode }) {
         </div>
       </dialog>
 
-      {undoState && (
-        <div className="undo-snackbar" role="status">
-          <span>{undoState.message}</span>
-          <button className="btn secondary small" onClick={doUndo}>Undo</button>
-          <button className="undo-dismiss" onClick={() => setUndoState(null)} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      {(toast || undoState) && <div className="notification-stack">
+        {toast && <div className="toast" role="status">{toast}</div>}
+        {undoState && (
+          <div className="undo-snackbar" role="status">
+            <span>{undoState.message}</span>
+            <button className="btn secondary small" onClick={doUndo}>Undo</button>
+            <button className="undo-dismiss" onClick={() => setUndoState(null)} aria-label="Dismiss">✕</button>
+          </div>
+        )}
+      </div>}
     </Ctx.Provider>
   );
 }

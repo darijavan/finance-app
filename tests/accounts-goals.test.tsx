@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   context: {
     settings: { currency: "ILS", currency_symbol: "₪" },
     accounts: [{ id: 1, name: "Savings", type: "bank", currency: "ILS", balance: 250, base_balance: 250 }],
-    transfers: [], goals: [], reload: vi.fn(), notify: vi.fn(), confirm: vi.fn(), undo: vi.fn(),
+    transfers: [] as { id: number; date: string; amount: number; currency: string; from_account: number; to_account: number }[],
+    goals: [], reload: vi.fn(), notify: vi.fn(), confirm: vi.fn(), undo: vi.fn(),
   },
 }));
 
@@ -22,6 +23,7 @@ const { default: AccountsPage } = await import("../app/(finance)/accounts/page")
 
 afterEach(() => {
   cleanup();
+  mocks.context.transfers = [];
   mocks.context.accounts = [{ id: 1, name: "Savings", type: "bank", currency: "ILS", balance: 250, base_balance: 250 }];
   vi.clearAllMocks();
 });
@@ -35,6 +37,50 @@ it("reloads shared goals after creating a savings goal", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add goal" }));
 
   await vi.waitFor(() => expect(mocks.context.reload).toHaveBeenCalledOnce());
+});
+
+it("notifies when saving a transfer fails and preserves the form for retry", async () => {
+  mocks.context.accounts = [...mocks.context.accounts,
+    { id: 2, name: "Cash", type: "cash", currency: "ILS", balance: 50, base_balance: 50 },
+  ];
+  mocks.sendJSON.mockRejectedValueOnce(new Error('{"error":"Historical FX lookup failed"}'));
+  render(<AccountsPage />);
+  const panel = screen.getByRole("heading", { name: "Transfer between accounts" }).parentElement!;
+  const amount = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+  const [from, to] = panel.querySelectorAll("select");
+  fireEvent.change(amount, { target: { value: "100" } });
+  fireEvent.change(from, { target: { value: "1" } });
+  fireEvent.change(to, { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  const saving = screen.getByRole<HTMLButtonElement>("button", { name: "Saving…" });
+  expect(saving.disabled).toBe(true);
+  fireEvent.click(saving);
+  expect(mocks.sendJSON).toHaveBeenCalledOnce();
+
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
+    "Could not confirm the transfer. Refresh and check the transfer’s month before retrying.",
+    6000,
+  ));
+  expect(mocks.context.reload).not.toHaveBeenCalled();
+  expect([amount.value, from.value, to.value]).toEqual(["100", "1", "2"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenLastCalledWith("Transfer recorded"));
+  expect(mocks.context.reload).toHaveBeenCalledOnce();
+  expect(amount.value).toBe("");
+});
+
+it("shows an error without offering Undo when deletion cannot be confirmed", async () => {
+  mocks.context.transfers = [{ id: 4, date: "2026-12-09", amount: 100, currency: "ILS", from_account: 1, to_account: 2 }];
+  mocks.context.confirm.mockResolvedValueOnce(true);
+  mocks.sendJSON.mockRejectedValueOnce(new Error("connection lost"));
+  render(<AccountsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Delete transfer of 2026-12-09" }));
+
+  await vi.waitFor(() => expect(mocks.context.notify).toHaveBeenCalledExactlyOnceWith(
+    "Could not confirm deletion. Refresh and check recent transfers.", 6000,
+  ));
+  expect(mocks.context.undo).not.toHaveBeenCalled();
 });
 
 it("drops optimistic account order when refreshed accounts have the same count", async () => {

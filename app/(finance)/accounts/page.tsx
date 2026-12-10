@@ -32,6 +32,7 @@ export default function AccountsPage() {
   const [tCur, setTCur] = useState<string>(settings.currency || "ILS");
   const [tPostedFromAmount, setTPostedFromAmount] = useState("");
   const [tEditId, setTEditId] = useState<number | null>(null);
+  const [savingTransfer, setSavingTransfer] = useState(false);
 
   const total = accounts.reduce((acc, a) => acc + (a.base_balance || 0), 0);
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
@@ -95,6 +96,7 @@ export default function AccountsPage() {
   };
 
   const saveTransfer = async () => {
+    if (savingTransfer) return;
     const amount = parseFloat(tAmount);
     if (!Number.isFinite(amount) || amount <= 0) 
 
@@ -107,7 +109,16 @@ export default function AccountsPage() {
       date: tDate, note: tNote, currency: tCur,
       ...(tEditId != null && tPostedFromAmount !== "" ? { posted_from_amount: Number(tPostedFromAmount) } : {}),
     };
-    await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    setSavingTransfer(true);
+    try {
+      await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    } catch {
+      notify("Could not confirm the transfer. Refresh and check the transfer’s month before retrying.", 6000);
+
+      return;
+    } finally {
+      setSavingTransfer(false);
+    }
     notify(tEditId != null ? "Transfer updated" : "Transfer recorded");
     cancelTransferEdit();
     reload();
@@ -136,10 +147,14 @@ export default function AccountsPage() {
     if (!ok) 
 
     return;
-    const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
-    notify("Deleted");
-    reload();
-    if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    try {
+      const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
+      notify("Deleted");
+      reload();
+      if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    } catch {
+      notify("Could not confirm deletion. Refresh and check recent transfers.", 6000);
+    }
   };
 
   const accName = (id?: number | null) => accounts.find((a) => a.id === id)?.name || "?";
@@ -289,8 +304,8 @@ export default function AccountsPage() {
             <input type="number" step="0.01" placeholder="Leave blank to keep current snapshot" value={tPostedFromAmount} onChange={(e) => setTPostedFromAmount(e.target.value)} />
           </div>
         )}
-        <button className="btn" onClick={saveTransfer}>{tEditId != null ? "Update" : "Transfer"}</button>
-        {tEditId != null && <button className="btn secondary" onClick={cancelTransferEdit}>Cancel</button>}
+        <button className="btn" onClick={saveTransfer} disabled={savingTransfer}>{savingTransfer ? "Saving…" : tEditId != null ? "Update" : "Transfer"}</button>
+        {tEditId != null && <button className="btn secondary" onClick={cancelTransferEdit} disabled={savingTransfer}>Cancel</button>}
       </div>
 
       <h2 style={{ marginTop: 22 }}>Recent transfers</h2>
@@ -311,7 +326,7 @@ export default function AccountsPage() {
                 <td className="muted">{t.note}</td>
                 <td className="right actions">
                   <button className="btn secondary small" title="Edit" aria-label={`Edit transfer of ${t.date}`}
-                    onClick={() => startEditTransfer(t)}>✎</button>{" "}
+                    disabled={savingTransfer} onClick={() => startEditTransfer(t)}>✎</button>{" "}
                   <button className="btn danger small" title="Delete" aria-label={`Delete transfer of ${t.date}`}
                     onClick={() => deleteTransfer(t.id)}>✕</button>
                 </td>
