@@ -126,7 +126,11 @@ td.actions { white-space: nowrap; }
 .nav a.active { background: var(--accent); color: #0b0d12; border-color: var(--accent); font-weight: 600; }
 
 .empty { color: var(--muted); text-align: center; padding: 18px; }
-.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel-2);
+.notification-stack { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%;
+  transform: translateX(-50%); width: max-content; max-width: 90vw; z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.notification-stack > * { max-width: 100%; }
+.toast { background: var(--panel-2);
   border: 1px solid var(--border); padding: 10px 16px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 
 /* Confirmation dialog (native <dialog>: focus trap + Escape for free) */
@@ -152,10 +156,9 @@ dialog.receipt-viewer { width: min(1000px, calc(100% - 32px)); max-width: none; 
 .receipt-image-stage.zoomed:active { cursor: grabbing; }
 
 /* Undo snackbar (bottom) */
-.undo-snackbar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-  background: var(--panel-2); border: 1px solid var(--border); padding: 10px 12px 10px 16px;
+.undo-snackbar { background: var(--panel-2); border: 1px solid var(--border); padding: 10px 12px 10px 16px;
   border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); display: flex; align-items: center; gap: 12px;
-  z-index: 40; font-size: 14px; max-width: 90vw; }
+  font-size: 14px; pointer-events: auto; }
 .undo-dismiss { background: transparent; border: none; color: var(--muted); font-size: 13px; padding: 4px 6px; }
 .undo-dismiss:hover { color: var(--text); }
 
@@ -171,7 +174,7 @@ dialog.receipt-viewer { width: min(1000px, calc(100% - 32px)); max-width: none; 
   .nav a { flex: 0 0 auto; white-space: nowrap; font-size: 13px; padding: 10px 12px; min-height: 40px;
     display: inline-flex; align-items: center; }
   .icon-btn { width: 36px; height: 36px; }
-  .toast, .undo-snackbar { bottom: calc(18px + env(safe-area-inset-bottom)); }
+
   /* Shared mobile table behavior: the table scrolls while its data columns stay readable. */
   table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: normal; font-size: 13px; }
   th:not(:last-child), td:not(.actions) { min-width: 112px; }

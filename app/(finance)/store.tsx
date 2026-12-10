@@ -297,8 +297,6 @@ function Chrome({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {toast && <div className="toast" role="status">{toast}</div>}
-
       <dialog
         ref={dialogRef}
         className="modal"
@@ -324,13 +322,16 @@ function Chrome({ children }: { children: ReactNode }) {
         </div>
       </dialog>
 
-      {undoState && (
-        <div className="undo-snackbar" role="status">
-          <span>{undoState.message}</span>
-          <button className="btn secondary small" onClick={doUndo}>Undo</button>
-          <button className="undo-dismiss" onClick={() => setUndoState(null)} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      {(toast || undoState) && <div className="notification-stack">
+        {toast && <div className="toast" role="status">{toast}</div>}
+        {undoState && (
+          <div className="undo-snackbar" role="status">
+            <span>{undoState.message}</span>
+            <button className="btn secondary small" onClick={doUndo}>Undo</button>
+            <button className="undo-dismiss" onClick={() => setUndoState(null)} aria-label="Dismiss">✕</button>
+          </div>
+        )}
+      </div>}
     </Ctx.Provider>
   );
 }
