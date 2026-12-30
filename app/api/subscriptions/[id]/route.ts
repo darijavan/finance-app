@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { money, currency, oneOf, isoDate, optionalId, intInRange } from "@/lib/validate";
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // PUT /api/subscriptions/[id]
 // Subscriptions are retained indefinitely so historical automatic charges keep their link.
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM subscriptions WHERE id=?").get(id) as any;
@@ -55,10 +56,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     `Updated subscription #${id} (${fields.join(", ") || "no fields"})${before ? ` — was "${before.name}"` : ""}`);
   
   return NextResponse.json({ ok: true });
-}
+});
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   await params;
 
   return NextResponse.json({ error: "Subscriptions are retained for charge history. Set active=false instead." }, { status: 405 });
-}
+});

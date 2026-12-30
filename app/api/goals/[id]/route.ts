@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { money, isoDate, optionalId } from "@/lib/validate";
@@ -5,7 +6,7 @@ import { money, isoDate, optionalId } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 // PUT|DELETE /api/goals/[id]
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM goals WHERE id=?").get(id) as any;
@@ -27,9 +28,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   logActivity(db, "goal", "update", id, `Updated savings goal #${id} ("${name}")`);
   
   return NextResponse.json({ ok: true });
-}
+});
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const row = db.prepare("SELECT * FROM goals WHERE id=?").get(id) as any;
@@ -42,4 +43,4 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     { table: "goals", ...row });
   
   return NextResponse.json({ ok: true, log_id: logId });
-}
+});

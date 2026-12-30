@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { nativeBalances } from "@/lib/balances";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // GET /api/goals -> goals with progress = linked account's native balance.
 // Targets are in the linked account's currency.
-export async function GET() {
+export const GET = authenticated(async (_request: NextRequest) => {
   const db = getDb();
   const rows = db.prepare(
     `SELECT g.*, a.name AS account_name, a.currency AS currency
@@ -20,10 +21,10 @@ export async function GET() {
   for (const g of rows) g.current = Math.round((native.get(g.account_id) || 0) * 100) / 100;
   
   return NextResponse.json(rows);
-}
+});
 
 // POST /api/goals  body: { name, target_amount, account_id, target_date?, note? }
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   const name = (b.name ?? "").trim();
@@ -52,4 +53,4 @@ export async function POST(req: NextRequest) {
   logActivity(db, "goal", "create", Number(info.lastInsertRowid), `Added savings goal "${name}" (${target})`);
   
   return NextResponse.json({ ok: true, id: info.lastInsertRowid }, { status: 201 });
-}
+});

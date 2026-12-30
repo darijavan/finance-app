@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getConverter } from "@/lib/fx";
@@ -12,7 +13,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 // rate (ADR-0001), plus end-of-month net worth.
 // Net worth values native balances at *current* FX rates (historical snapshots
 // only fix each transaction's own account value, not a full past rate table).
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const nMonths = Math.min(Math.max(Number(searchParams.get("months")) || 12, 1), 60);
@@ -78,4 +79,4 @@ export async function GET(req: NextRequest) {
   });
   
   return NextResponse.json({ base, months: out });
-}
+});

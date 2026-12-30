@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import type { Currency } from "@/lib/currency";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 // body: { rows: [{ date, amount, direction, note }], currency, account_id?, category_id? }
 // Inserts each valid row; rows matching an existing transaction on
 // (date, amount, direction, note, account) are skipped as duplicates.
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   if (!Array.isArray(b.rows) || b.rows.length === 0) {
@@ -82,4 +83,4 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }
-}
+});

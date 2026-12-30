@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { snapshotConversion } from "@/lib/fx-historical";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // POST /api/subscriptions/charge?month=YYYY-MM
 // Creates any uncharged subscriptions due on or before today. Future months are never charged.
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const now = new Date();
@@ -77,4 +78,4 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: String(e) }, { status: 500 });
   }
-}
+}, true);

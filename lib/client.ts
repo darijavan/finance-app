@@ -6,14 +6,21 @@ export { CURRENCIES };
 
 export const API = "/api";
 
+export async function financeFetch(url: string, init?: RequestInit) {
+  const response = await fetch(url, init);
+  if (response.status === 401 && url.startsWith(`${API}/`)) location.replace("/login");
+
+  return response;
+}
+
 export async function getJSON<T>(url: string): Promise<T> {
-  const r = await fetch(url);
+  const r = await financeFetch(url);
   if (!r.ok) throw new Error(await r.text());
   
   return r.json();
 }
 export async function sendJSON<T>(url: string, method: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, {
+  const r = await financeFetch(url, {
     method,
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,

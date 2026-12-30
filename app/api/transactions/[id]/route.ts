@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { snapshotConversion } from "@/lib/fx-historical";
@@ -6,7 +7,7 @@ import { isSubscriptionCharge } from "@/lib/subscription-charge";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const before = db.prepare("SELECT * FROM transactions WHERE id=?").get(id) as any;
@@ -92,9 +93,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     postedAccountAmount === undefined ? undefined : { before_account_amount: before.account_amount, posted_account_amount: postedAccountAmount, account_currency: postedAccountCurrency, account_fx_source: "provider_statement" });
   
   return NextResponse.json(row);
-}
+});
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = authenticated(async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const row = db.prepare("SELECT * FROM transactions WHERE id=?").get(id) as any;
@@ -110,4 +111,4 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     `Deleted transaction #${id} (${row.direction} ${row.amount} ${row.currency || ""}, ${row.date})`, { table: "transactions", ...row });
   
   return NextResponse.json({ ok: true, log_id: logId });
-}
+});

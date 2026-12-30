@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { currency, SETTINGS_KEYS } from "@/lib/validate";
@@ -6,16 +7,16 @@ export const dynamic = "force-dynamic";
 
 // GET /api/settings
 // PUT /api/settings  body: { currency, currency_symbol }
-export async function GET() {
+export const GET = authenticated(async (_request: NextRequest) => {
   const db = getDb();
   const rows = db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
   const obj: Record<string, string> = {};
   for (const r of rows) obj[r.key] = r.value;
   
   return NextResponse.json(obj);
-}
+});
 
-export async function PUT(req: NextRequest) {
+export const PUT = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const body = await req.json();
   // Allow-list: only known settings keys may be written.
@@ -39,4 +40,4 @@ export async function PUT(req: NextRequest) {
   }
   
   return NextResponse.json({ ok: true });
-}
+});

@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
@@ -7,7 +8,7 @@ import { isSubscriptionCharge } from "@/lib/subscription-charge";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const GET = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const id = Number((await params).id);
   const receipt = db.prepare("SELECT receipt_key, receipt_name, receipt_mime FROM transactions WHERE id=?").get(id) as any;
@@ -32,9 +33,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return NextResponse.json({ error: "receipt not found" }, { status: 404 });
   }
-}
+});
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = authenticated(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const db = getDb();
   const contentLength = Number(req.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_RECEIPT_BYTES + 1024 * 1024) {
@@ -76,4 +77,4 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   logActivity(db, "transaction", "update", id, `Attached receipt to transaction #${id}`);
 
   return NextResponse.json({ ok: true, name: receiptName(receipt.name) });
-}
+});

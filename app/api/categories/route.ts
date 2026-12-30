@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 
@@ -6,14 +7,14 @@ export const dynamic = "force-dynamic";
 // GET /api/categories            -> all, ordered expense/income then name
 // POST /api/categories           body: { name, color, direction }
 // /api/categories/[id]  PUT/DELETE
-export async function GET() {
+export const GET = authenticated(async (_request: NextRequest) => {
   const db = getDb();
   const rows = db.prepare("SELECT * FROM categories ORDER BY direction, name").all();
   
   return NextResponse.json(rows);
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const body = await req.json();
   const name = (body.name ?? "").trim();
@@ -27,4 +28,4 @@ export async function POST(req: NextRequest) {
   logActivity(db, "category", "create", Number(info.lastInsertRowid), `Added category "${name}" (${direction})`);
   
   return NextResponse.json(row, { status: 201 });
-}
+});

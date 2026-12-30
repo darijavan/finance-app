@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, logActivity } from "@/lib/db";
 import { money, currency, oneOf, isoDate, optionalId, intInRange } from "@/lib/validate";
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 // GET /api/subscriptions
 // POST /api/subscriptions  body: { name, amount, direction?, category_id?, frequency?, day_of_month?, month_of_year?, start_date?, account_id?, active?, note? }
-export async function GET() {
+export const GET = authenticated(async (_request: NextRequest) => {
   const db = getDb();
   const rows = db.prepare(
     `SELECT s.*, c.name AS category_name, c.color AS category_color, a.name AS account_name
@@ -33,9 +34,9 @@ export async function GET() {
   }
   
   return NextResponse.json(rows);
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const b = await req.json();
   const name = (b.name ?? "").trim();
@@ -70,4 +71,4 @@ export async function POST(req: NextRequest) {
     `Added subscription "${name}" (${amount} ${cur}, ${frequency})`);
   
   return NextResponse.json({ ok: true, id: info.lastInsertRowid }, { status: 201 });
-}
+});

@@ -1,3 +1,4 @@
+import { authenticated } from "@/lib/api-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getConverter } from "@/lib/fx";
@@ -13,7 +14,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // GET /api/summary?month=YYYY-MM
 // All monetary figures are converted to the base currency (settings.currency).
-export async function GET(req: NextRequest) {
+export const GET = authenticated(async (req: NextRequest) => {
   const db = getDb();
   const { searchParams } = new URL(req.url);
   const requestedMonth = searchParams.get("month");
@@ -215,4 +216,4 @@ export async function GET(req: NextRequest) {
     by_category,
     budgets: budgetRows,
   });
-}
+});
