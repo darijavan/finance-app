@@ -2,12 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import FinanceLayout from "@/app/(finance)/layout";
 import { POST as auth } from "@/app/auth/[action]/route";
 import { GET as categories, POST as addCategory } from "@/app/api/categories/route";
 import { POST as charge } from "@/app/api/subscriptions/charge/route";
 
 vi.unmock("@/lib/api-auth");
 vi.mock("@/lib/db", () => ({ getDb: () => db }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 let db: DatabaseSync;
 const origin = "https://finance.example.test";
@@ -47,6 +49,20 @@ const methods = Object.entries(routes).flatMap(([file, exports]) => Object.entri
 
 it.each(methods)("requires authentication for $method $path", async ({ method, path, handler }) => {
   expect((await handler(req(path, { method }))).status).toBe(401);
+});
+
+it("redirects finance pages to sign-in without a session", async () => {
+  await expect(FinanceLayout({ children: null })).rejects.toMatchObject({ digest: expect.stringContaining(";/login;") });
+});
+
+it("explains a sign-in rejected for a mismatched or invalid origin", async () => {
+  const wrong = await action("login", new URLSearchParams({ passphrase }), { origin: "http://127.0.0.1:3000" });
+  expect(wrong.status).toBe(403);
+  expect(await wrong.text()).toContain("FINANCE_ORIGIN");
+  vi.stubEnv("FINANCE_ORIGIN", `${origin}/`);
+  const invalid = await login();
+  expect(invalid.status).toBe(403);
+  expect(await invalid.text()).toContain("FINANCE_ORIGIN");
 });
 
 it("only sets a secure cookie for the configured passphrase and serves data with that session", async () => {

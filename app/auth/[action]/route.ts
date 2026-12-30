@@ -40,7 +40,7 @@ async function readPassphrase(request: NextRequest) {
 export async function POST(request: NextRequest, { params }: { params: Promise<{ action: string }> }) {
   const origin = authOrigin();
   if (!origin || request.headers.get("origin") !== origin) {
-    return new NextResponse(null, { status: 403 });
+    return new NextResponse("This address does not match FINANCE_ORIGIN. Set it to the app's exact origin, without a trailing slash, and open the app there.", { status: 403 });
   }
   const { action } = await params;
   const current = request.cookies.get(sessionCookie())?.value;
