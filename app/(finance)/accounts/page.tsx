@@ -32,9 +32,12 @@ export default function AccountsPage() {
   const [tCur, setTCur] = useState<string>(settings.currency || "ILS");
   const [tPostedFromAmount, setTPostedFromAmount] = useState("");
   const [tEditId, setTEditId] = useState<number | null>(null);
+  const [savingTransfer, setSavingTransfer] = useState(false);
 
   const total = accounts.reduce((acc, a) => acc + (a.base_balance || 0), 0);
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
+  const originCurrency = accountsById.get(Number(tFrom))?.currency;
+  const canEnterPostedDebit = originCurrency != null && originCurrency !== tCur && accountsById.get(Number(tTo))?.currency === tCur;
   if (accountOrder.accounts !== accounts) {
     setAccountOrder({ accounts, ids: accounts.map((account) => account.id) });
   }
@@ -95,6 +98,7 @@ export default function AccountsPage() {
   };
 
   const saveTransfer = async () => {
+    if (savingTransfer) return;
     const amount = parseFloat(tAmount);
     if (!Number.isFinite(amount) || amount <= 0) 
 
@@ -102,12 +106,26 @@ export default function AccountsPage() {
     if (!tFrom || !tTo || tFrom === tTo) 
 
     return notify("Pick two different accounts");
+    const postedDebit = (tEditId != null || canEnterPostedDebit) && tPostedFromAmount !== "" ? Number(tPostedFromAmount) : undefined;
+    if (tEditId == null && postedDebit !== undefined && (!Number.isFinite(postedDebit) || postedDebit <= 0)) {
+
+      return notify("Enter a positive posted origin debit or leave it blank");
+    }
     const payload = {
       amount, from_account: Number(tFrom), to_account: Number(tTo),
       date: tDate, note: tNote, currency: tCur,
-      ...(tEditId != null && tPostedFromAmount !== "" ? { posted_from_amount: Number(tPostedFromAmount) } : {}),
+      ...(postedDebit !== undefined ? { posted_from_amount: postedDebit } : {}),
     };
-    await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    setSavingTransfer(true);
+    try {
+      await sendJSON(tEditId != null ? `${API}/transfers/${tEditId}` : `${API}/transfers`, tEditId != null ? "PUT" : "POST", payload);
+    } catch {
+      notify("Could not confirm the transfer. Refresh and check the transfer’s month before retrying.", 6000);
+
+      return;
+    } finally {
+      setSavingTransfer(false);
+    }
     notify(tEditId != null ? "Transfer updated" : "Transfer recorded");
     cancelTransferEdit();
     reload();
@@ -136,10 +154,14 @@ export default function AccountsPage() {
     if (!ok) 
 
     return;
-    const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
-    notify("Deleted");
-    reload();
-    if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    try {
+      const r = await sendJSON<{ ok: boolean; log_id: number | null }>(`${API}/transfers/${id}`, "DELETE");
+      notify("Deleted");
+      reload();
+      if (r.log_id != null) undo({ message: "Transfer deleted.", logId: r.log_id });
+    } catch {
+      notify("Could not confirm deletion. Refresh and check recent transfers.", 6000);
+    }
   };
 
   const accName = (id?: number | null) => accounts.find((a) => a.id === id)?.name || "?";
@@ -257,14 +279,14 @@ export default function AccountsPage() {
         </div>
         <div className="field">
           <label>From</label>
-          <select value={tFrom} onChange={(e) => setTFrom(e.target.value)}>
+          <select value={tFrom} onChange={(e) => { setTFrom(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }}>
             <option value="">— from —</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
         <div className="field">
           <label>To</label>
-          <select value={tTo} onChange={(e) => setTTo(e.target.value)}>
+          <select value={tTo} onChange={(e) => { setTTo(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }}>
             <option value="">— to —</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
@@ -279,18 +301,24 @@ export default function AccountsPage() {
         </div>
         <div className="field">
           <label>Currency</label>
-          <select className="currency-select" value={tCur} onChange={(e) => setTCur(e.target.value)} style={{ width: 90 }}>
+          <select className="currency-select" value={tCur} onChange={(e) => { setTCur(e.target.value); if (tEditId == null) setTPostedFromAmount(""); }} style={{ width: 90 }}>
             {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>)}
           </select>
         </div>
+        {tEditId == null && canEnterPostedDebit && (
+          <div className="field">
+            <label htmlFor="transfer-posted-debit">Actual posted origin debit ({originCurrency}, optional)</label>
+            <input id="transfer-posted-debit" type="number" step="any" placeholder="Leave blank to use dated FX" value={tPostedFromAmount} onChange={(e) => setTPostedFromAmount(e.target.value)} />
+          </div>
+        )}
         {tEditId != null && tFrom && (
           <div className="field">
             <label>Corrected posted origin debit</label>
             <input type="number" step="0.01" placeholder="Leave blank to keep current snapshot" value={tPostedFromAmount} onChange={(e) => setTPostedFromAmount(e.target.value)} />
           </div>
         )}
-        <button className="btn" onClick={saveTransfer}>{tEditId != null ? "Update" : "Transfer"}</button>
-        {tEditId != null && <button className="btn secondary" onClick={cancelTransferEdit}>Cancel</button>}
+        <button className="btn" onClick={saveTransfer} disabled={savingTransfer}>{savingTransfer ? "Saving…" : tEditId != null ? "Update" : "Transfer"}</button>
+        {tEditId != null && <button className="btn secondary" onClick={cancelTransferEdit} disabled={savingTransfer}>Cancel</button>}
       </div>
 
       <h2 style={{ marginTop: 22 }}>Recent transfers</h2>
@@ -311,7 +339,7 @@ export default function AccountsPage() {
                 <td className="muted">{t.note}</td>
                 <td className="right actions">
                   <button className="btn secondary small" title="Edit" aria-label={`Edit transfer of ${t.date}`}
-                    onClick={() => startEditTransfer(t)}>✎</button>{" "}
+                    disabled={savingTransfer} onClick={() => startEditTransfer(t)}>✎</button>{" "}
                   <button className="btn danger small" title="Delete" aria-label={`Delete transfer of ${t.date}`}
                     onClick={() => deleteTransfer(t.id)}>✕</button>
                 </td>

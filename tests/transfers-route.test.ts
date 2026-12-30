@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
@@ -44,6 +44,8 @@ describe("GET /api/transfers", () => {
 });
 
 describe("POST /api/transfers", () => {
+  beforeEach(() => vi.resetAllMocks());
+
   it("rejects zero amounts and transfers to the same account", async () => {
     const zero = await POST(request({ amount: 0, from_account: 1, to_account: 2, currency: "ILS" }));
     const sameAccount = await POST(request({ amount: 1, from_account: 1, to_account: 1, currency: "ILS" }));
@@ -73,5 +75,58 @@ describe("POST /api/transfers", () => {
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(100, "ILS", 1, 2, "2026-08-10", "Top up", 100, "ILS", 31.5, "USD", 1, 0.315, "2026-08-10|2026-08-10", "identity|frankfurter", expect.any(String));
     expect(mocks.logActivity).toHaveBeenCalledWith(mocks.db, "transfer", "create", 11, "Transferred 100 ILS → 31.5 USD on 2026-08-10");
+  });
+
+  const receipt = { amount: 100000, from_account: 1, to_account: 2, date: "2026-08-10", note: "Top up", currency: "MGA" };
+
+  function bankAndWallet(fromCurrency = "USD") {
+    const insert = vi.fn(() => ({ lastInsertRowid: 11 }));
+    mocks.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes("SELECT currency FROM accounts")) {
+
+        return { get: (id: number) => ({ currency: id === 1 ? fromCurrency : "MGA" }) };
+      }
+      if (sql.startsWith("INSERT")) {
+
+        return { run: insert };
+      }
+
+      return { get: () => ({ id: 11 }) };
+    });
+    mocks.snapshotConversion.mockRejectedValue(new Error("No historical quote"));
+
+    return insert;
+  }
+
+  it("records the statement debit and the exact destination credit without asking for a quote", async () => {
+    const insert = bankAndWallet();
+    const response = await POST(request({ ...receipt, posted_from_amount: 23.57 }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.snapshotConversion).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(100000, "MGA", 1, 2, "2026-08-10", "Top up", 23.57, "USD", 100000, "MGA",
+      23.57 / 100000, 1, "2026-08-10|2026-08-10", "provider_statement|identity", expect.any(String));
+    expect(mocks.logActivity).toHaveBeenCalledWith(mocks.db, "transfer", "create", 11, "Transferred 23.57 USD → 100000 MGA on 2026-08-10");
+  });
+
+  it.each([0, -23.57, null, true, "23.57", "", [23.57], Number.MIN_VALUE].map((value) => [value]))("rejects invalid posted debit %j without writing", async (posted_from_amount) => {
+    const insert = bankAndWallet();
+    expect((await POST(request({ ...receipt, posted_from_amount }))).status).toBe(400);
+    expect(mocks.snapshotConversion).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+    expect(mocks.logActivity).not.toHaveBeenCalled();
+  });
+
+  it("rejects a boolean credit with a posted debit", async () => {
+    const insert = bankAndWallet();
+    expect((await POST(request({ ...receipt, amount: true, posted_from_amount: 23.57 }))).status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it.each([["USD", "USD"], ["MGA", "MGA"]])("rejects an override for an ineligible %s origin and %s entered currency", async (origin, currency) => {
+    const insert = bankAndWallet(origin);
+    expect((await POST(request({ ...receipt, currency, posted_from_amount: 23.57 }))).status).toBe(400);
+    expect(mocks.snapshotConversion).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
   });
 });
